@@ -50,18 +50,23 @@ android {
         multiDexEnabled true
     }
 
+    // Release signing comes from the CI environment (Codemagic Android code signing sets these).
+    // Without them the release build falls back to the debug key, so local builds still work.
+    def releaseKeystore = System.getenv("CM_KEYSTORE_PATH")
     signingConfigs {
-        release {
-            storeFile file("magix_museum.jks")
-            storePassword 'magix_museum'
-            keyAlias 'magix_museum'
-            keyPassword 'magix_museum'
+        if (releaseKeystore != null) {
+            release {
+                storeFile file(releaseKeystore)
+                storePassword System.getenv("CM_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("CM_KEY_ALIAS")
+                keyPassword System.getenv("CM_KEY_PASSWORD")
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig releaseKeystore != null ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             shrinkResources false
 
