@@ -73,7 +73,7 @@ android {
 ```
 
 3. **Release signing (optional):** By default, release builds fall back to the local Android debug keystore so the example runs out of the box.
-   To sign release builds with your own keystore, create an untracked `android/key.properties` file containing `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`.
+   To sign release builds with your own keystore, create an untracked `android/key.properties` file containing `storeFile` (path relative to `android/` or absolute), `storePassword`, `keyAlias`, and `keyPassword` (or set `CM_KEYSTORE_PATH`, `CM_KEYSTORE_PASSWORD`, `CM_KEY_ALIAS`, and `CM_KEY_PASSWORD` in CI).
 
 ## Usage
 
