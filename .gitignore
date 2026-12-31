@@ -45,3 +45,8 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 pubspec.lock
+
+# Android signing keys and credentials
+*.jks
+*.keystore
+key.properties
