@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 class TextForm extends StatelessWidget {
   final String title;
   final String? initialValue;
+  final String? hintText;
   final TextEditingController controller;
   final bool isNumeric;
   final int? maxAmount;
@@ -15,6 +16,7 @@ class TextForm extends StatelessWidget {
     this.validator,
     required this.title,
     this.initialValue,
+    this.hintText,
     required this.controller,
     this.isNumeric = false,
     this.maxLength,
@@ -35,10 +37,10 @@ class TextForm extends StatelessWidget {
           controller: controller,
           maxLength: maxLength,
           validator: (value) {
-            if (value?.isEmpty ?? true) {
-              return 'Required Field';
-            } else if (validator != null) {
+            if (validator != null) {
               return validator!(value);
+            } else if (value?.trim().isEmpty ?? true) {
+              return 'Required Field';
             } else {
               return null;
             }
@@ -49,8 +51,9 @@ class TextForm extends StatelessWidget {
             if (isNumeric && maxAmount != null)
               _InputAmountFormatter(maxAmount!),
           ],
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
+          decoration: InputDecoration(
+            border: const OutlineInputBorder(),
+            hintText: hintText,
           ),
         ),
       ],

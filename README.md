@@ -77,6 +77,9 @@ android {
 
 ## Usage
 
+Obtain your Merchant ID, Terminal ID, and Secret Key (Secure Hash) from the Amwal Pay merchant portal (or Amwal Pay onboarding support for SIT/UAT credentials).
+Enter the Secret Key in the example app at runtime, or prefill it at build time with `--dart-define=AMWAL_SECURE_HASH=<your_key>`.
+
 1. Initialize the SDK in your app:
 
 ```dart

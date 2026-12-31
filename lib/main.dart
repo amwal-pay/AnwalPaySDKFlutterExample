@@ -19,6 +19,11 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
+const String _defaultMerchantSecretKey = String.fromEnvironment(
+  'AMWAL_SECURE_HASH',
+  defaultValue: '',
+);
+
 void main() {
   runApp(const MyApp());
 }
@@ -90,7 +95,7 @@ class _DemoScreenState extends State<DemoScreen> {
     _merchantIdController = TextEditingController(text: '7394');
     _terminalController = TextEditingController(text: '196456');
     _secureHashController = TextEditingController(
-      text: 'C0873776E2290E208FBBA27795DFC51B1531E73D187518106FE45DF344865149',
+      text: _defaultMerchantSecretKey,
     );
     _merchantReferenceController = TextEditingController(text: '1234');
     _primaryColorController = TextEditingController(text: '#7F22FF');
@@ -233,6 +238,20 @@ class _DemoScreenState extends State<DemoScreen> {
       final valid = _formKey.currentState!.validate();
       if (!valid) {
         LogsManager().addLog("Form validation failed", LogType.error);
+        if (_secureHashController.text.trim().isEmpty) {
+          await _showErrorDialog(
+            'Please enter your merchant secret key before starting a payment.',
+          );
+        }
+        return;
+      }
+
+      final secretKey = _secureHashController.text.trim();
+      if (secretKey.isEmpty) {
+        LogsManager().addLog("Merchant secret key is empty", LogType.error);
+        await _showErrorDialog(
+          'Please enter your merchant secret key before starting a payment.',
+        );
         return;
       }
 
@@ -249,7 +268,7 @@ class _DemoScreenState extends State<DemoScreen> {
       
       final sessionToken = await getSDKSessionToken(
         merchantId: _merchantIdController.text,
-        secureHashValue: _secureHashController.text,
+        secureHashValue: secretKey,
         customerId: customerId,
       );
 
@@ -447,7 +466,14 @@ class _DemoScreenState extends State<DemoScreen> {
                         ),
                         TextForm(
                           title: "Secret Key",
+                          hintText: "Enter merchant secret key",
                           controller: _secureHashController,
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'Please enter your merchant secret key (or pass --dart-define=AMWAL_SECURE_HASH=...)';
+                            }
+                            return null;
+                          },
                         ),
                         TextForm(
                           title: "Merchant Reference",
