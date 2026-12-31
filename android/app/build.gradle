@@ -22,6 +22,24 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+def keystoreProperties = new Properties()
+def keystorePropertiesFile = rootProject.file('key.properties')
+def hasKeystoreProperties = false
+if (keystorePropertiesFile.exists()) {
+    keystorePropertiesFile.withReader('UTF-8') { reader ->
+        keystoreProperties.load(reader)
+    }
+    hasKeystoreProperties = [
+        'storeFile',
+        'storePassword',
+        'keyAlias',
+        'keyPassword',
+    ].every { key ->
+        def value = keystoreProperties.getProperty(key)
+        value != null && !value.trim().isEmpty()
+    }
+}
+
 android {
     namespace 'com.anwalpay.sdkexample'  // Replace with your app's namespace
 
@@ -51,17 +69,19 @@ android {
     }
 
     signingConfigs {
-        release {
-            storeFile file("magix_museum.jks")
-            storePassword 'magix_museum'
-            keyAlias 'magix_museum'
-            keyPassword 'magix_museum'
+        if (hasKeystoreProperties) {
+            release {
+                storeFile file(keystoreProperties.getProperty('storeFile'))
+                storePassword keystoreProperties.getProperty('storePassword')
+                keyAlias keystoreProperties.getProperty('keyAlias')
+                keyPassword keystoreProperties.getProperty('keyPassword')
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig hasKeystoreProperties ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             shrinkResources false
 

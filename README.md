@@ -72,6 +72,9 @@ android {
 <uses-permission android:name="android.permission.INTERNET"/>
 ```
 
+3. **Release signing (optional):** By default, release builds fall back to the local Android debug keystore so the example runs out of the box.
+   To sign release builds with your own keystore, create an untracked `android/key.properties` file containing `storeFile`, `storePassword`, `keyAlias`, and `keyPassword`.
+
 ## Usage
 
 1. Initialize the SDK in your app:
