@@ -24,21 +24,70 @@ if (flutterVersionName == null) {
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
-def hasKeystoreProperties = false
-if (keystorePropertiesFile.exists()) {
+def hasKeyPropertiesFile = keystorePropertiesFile.exists()
+if (hasKeyPropertiesFile) {
     keystorePropertiesFile.withReader('UTF-8') { reader ->
         keystoreProperties.load(reader)
     }
-    hasKeystoreProperties = [
-        'storeFile',
-        'storePassword',
-        'keyAlias',
-        'keyPassword',
-    ].every { key ->
+}
+
+def cmEnvNames = [
+    'CM_KEYSTORE_PATH',
+    'CM_KEYSTORE_PASSWORD',
+    'CM_KEY_ALIAS',
+    'CM_KEY_PASSWORD',
+]
+def anyCmEnvSet = cmEnvNames.any { name ->
+    def value = System.getenv(name)
+    value != null && !value.trim().isEmpty()
+}
+
+File releaseStoreFile = null
+String releaseStorePassword = null
+String releaseKeyAlias = null
+String releaseKeyPassword = null
+String releaseSigningError = null
+
+if (hasKeyPropertiesFile) {
+    def requiredKeys = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']
+    def missingKeys = requiredKeys.findAll { key ->
         def value = keystoreProperties.getProperty(key)
-        value != null && !value.trim().isEmpty()
+        value == null || value.trim().isEmpty()
+    }
+    if (!missingKeys.isEmpty()) {
+        releaseSigningError = "Incomplete release signing configuration in android/key.properties: missing ${missingKeys.join(', ')}."
+    } else {
+        def candidateFile = rootProject.file(keystoreProperties.getProperty('storeFile').trim())
+        if (!candidateFile.isFile()) {
+            releaseSigningError = 'Release signing keystore file configured by storeFile in android/key.properties does not exist.'
+        } else {
+            releaseStoreFile = candidateFile
+            releaseStorePassword = keystoreProperties.getProperty('storePassword').trim()
+            releaseKeyAlias = keystoreProperties.getProperty('keyAlias').trim()
+            releaseKeyPassword = keystoreProperties.getProperty('keyPassword').trim()
+        }
+    }
+} else if (anyCmEnvSet) {
+    def missingVars = cmEnvNames.findAll { name ->
+        def value = System.getenv(name)
+        value == null || value.trim().isEmpty()
+    }
+    if (!missingVars.isEmpty()) {
+        releaseSigningError = "Incomplete CI release signing configuration: missing ${missingVars.join(', ')}."
+    } else {
+        def candidateFile = rootProject.file(System.getenv('CM_KEYSTORE_PATH').trim())
+        if (!candidateFile.isFile()) {
+            releaseSigningError = 'Release signing keystore file configured by CM_KEYSTORE_PATH does not exist.'
+        } else {
+            releaseStoreFile = candidateFile
+            releaseStorePassword = System.getenv('CM_KEYSTORE_PASSWORD').trim()
+            releaseKeyAlias = System.getenv('CM_KEY_ALIAS').trim()
+            releaseKeyPassword = System.getenv('CM_KEY_PASSWORD').trim()
+        }
     }
 }
+
+def hasValidReleaseSigning = releaseStoreFile != null && releaseSigningError == null
 
 android {
     namespace 'com.anwalpay.sdkexample'  // Replace with your app's namespace
@@ -69,19 +118,23 @@ android {
     }
 
     signingConfigs {
-        if (hasKeystoreProperties) {
+        if (hasValidReleaseSigning) {
             release {
-                storeFile file(keystoreProperties.getProperty('storeFile'))
-                storePassword keystoreProperties.getProperty('storePassword')
-                keyAlias keystoreProperties.getProperty('keyAlias')
-                keyPassword keystoreProperties.getProperty('keyPassword')
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
             }
         }
     }
 
     buildTypes {
         release {
-            signingConfig hasKeystoreProperties ? signingConfigs.release : signingConfigs.debug
+            if (hasValidReleaseSigning) {
+                signingConfig signingConfigs.release
+            } else if (releaseSigningError == null) {
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled false
             shrinkResources false
 
@@ -100,4 +153,13 @@ flutter {
 
 dependencies {
     implementation 'androidx.multidex:multidex:2.0.1'
+}
+
+if (releaseSigningError != null) {
+    def signingValidationError = releaseSigningError
+    tasks.matching { it.name == 'preReleaseBuild' || it.name == 'validateSigningRelease' }.configureEach {
+        doFirst {
+            throw new GradleException(signingValidationError)
+        }
+    }
 }
